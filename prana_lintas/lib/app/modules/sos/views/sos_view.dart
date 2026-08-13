@@ -1,0 +1,719 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
+
+import '../../../controllers/sos_controller.dart';
+import '../../../controllers/gps_controller.dart';
+import '../../../data/models/sos_payload_model.dart';
+
+class SosView extends GetView<SosController> {
+  const SosView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF0F0F1A),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildTopBar(context),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 16),
+                    _buildModeSelector(),
+                    const SizedBox(height: 24),
+                    _buildGpsCard(),
+                    const SizedBox(height: 24),
+                    _buildMessageTypeSelector(),
+                    const SizedBox(height: 32),
+                    _buildSosButton(context),
+                    const SizedBox(height: 20),
+                    _buildStatusCard(),
+                    const SizedBox(height: 32),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─── TOP BAR ─────────────────────────────────────────────────────────────
+  Widget _buildTopBar(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF16162A),
+        border: Border(
+          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08), width: 1),
+        ),
+      ),
+      child: Row(
+        children: [
+          // Logo + Nama App
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFF3B3B), Color(0xFFFF6B35)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.sos_rounded, color: Colors.white, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Prana Lintas',
+                style: GoogleFonts.inter(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.3,
+                ),
+              ),
+              Text(
+                'Sistem Komunikasi Darurat',
+                style: GoogleFonts.inter(
+                  color: Colors.white38,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          // Device ID badge
+          Obx(() => Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white12),
+                ),
+                child: Text(
+                  controller.deviceId.value.isEmpty
+                      ? '...'
+                      : controller.deviceId.value,
+                  style: GoogleFonts.jetBrainsMono(
+                    color: Colors.white54,
+                    fontSize: 10,
+                  ),
+                ),
+              )),
+        ],
+      ),
+    );
+  }
+
+  // ─── MODE SELECTOR ────────────────────────────────────────────────────────
+  Widget _buildModeSelector() {
+    return Semantics(
+      label: 'Pilih mode perangkat',
+      child: Obx(() {
+        final mode = controller.deviceMode.value;
+        return Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1A1A2E),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          ),
+          child: Row(
+            children: [
+              _buildModeTab(
+                label: '🆘  Mode Korban',
+                sublabel: 'Kirim SOS via BLE',
+                isActive: mode == DeviceMode.victim,
+                onTap: () => controller.toggleMode(DeviceMode.victim),
+              ),
+              _buildModeTab(
+                label: '📡  Mode Relay',
+                sublabel: 'Terima & Teruskan',
+                isActive: mode == DeviceMode.relay,
+                onTap: () => controller.toggleMode(DeviceMode.relay),
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildModeTab({
+    required String label,
+    required String sublabel,
+    required bool isActive,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeInOut,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            gradient: isActive
+                ? const LinearGradient(
+                    colors: [Color(0xFF2D1F6E), Color(0xFF1E3A6E)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  )
+                : null,
+            borderRadius: BorderRadius.circular(12),
+            border: isActive
+                ? Border.all(color: const Color(0xFF6C63FF).withValues(alpha: 0.5))
+                : null,
+          ),
+          child: Column(
+            children: [
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  color: isActive ? Colors.white : Colors.white38,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                sublabel,
+                style: GoogleFonts.inter(
+                  color: isActive
+                      ? Colors.white60
+                      : Colors.white.withValues(alpha: 0.2),
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ─── GPS CARD ─────────────────────────────────────────────────────────────
+  Widget _buildGpsCard() {
+    return Obx(() {
+      final gps = Get.find<GpsController>();
+      final status = gps.gpsStatus.value;
+      final position = gps.currentPosition.value;
+
+      return Semantics(
+        label: 'Status GPS: ${status.label}',
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: const Color(0xFF16162A),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: status.isOk
+                  ? const Color(0xFF00E676).withValues(alpha: 0.4)
+                  : Colors.white.withValues(alpha: 0.08),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: status.isOk
+                          ? const Color(0xFF00E676).withValues(alpha: 0.15)
+                          : Colors.orange.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      status.isOk ? Icons.gps_fixed : Icons.gps_not_fixed,
+                      color: status.isOk
+                          ? const Color(0xFF00E676)
+                          : Colors.orange,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    'Lokasi GPS',
+                    style: GoogleFonts.inter(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  // Status chip
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: status.isOk
+                          ? const Color(0xFF00E676).withValues(alpha: 0.1)
+                          : Colors.orange.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: status.isOk
+                            ? const Color(0xFF00E676).withValues(alpha: 0.4)
+                            : Colors.orange.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Text(
+                      status.label,
+                      style: GoogleFonts.inter(
+                        color:
+                            status.isOk ? const Color(0xFF00E676) : Colors.orange,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (position != null) ...[
+                _buildGpsRow(
+                  icon: Icons.location_on,
+                  label: 'Koordinat',
+                  value:
+                      '${position.latitude.toStringAsFixed(6)}, ${position.longitude.toStringAsFixed(6)}',
+                  highlight: true,
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildGpsRow(
+                        icon: Icons.my_location,
+                        label: 'Akurasi',
+                        value: '±${position.accuracy.toStringAsFixed(0)}m',
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: _buildGpsRow(
+                        icon: Icons.terrain,
+                        label: 'Ketinggian',
+                        value: '${position.altitude.toStringAsFixed(0)}m',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _buildGpsRow(
+                  icon: Icons.access_time,
+                  label: 'Diperbarui',
+                  value: DateFormat('HH:mm:ss').format(DateTime.now()),
+                ),
+              ] else ...[
+                Center(
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 8),
+                      if (status == GpsStatus.initializing ||
+                          status == GpsStatus.acquiring)
+                        const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(Colors.orange),
+                          ),
+                        ),
+                      const SizedBox(height: 12),
+                      Text(
+                        gps.errorMessage.value.isNotEmpty
+                            ? gps.errorMessage.value
+                            : 'Mencari sinyal GPS...',
+                        style: GoogleFonts.inter(
+                          color: Colors.white54,
+                          fontSize: 13,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      if (status == GpsStatus.permissionDeniedForever) ...[
+                        const SizedBox(height: 12),
+                        TextButton.icon(
+                          onPressed: gps.openAppSettings,
+                          icon: const Icon(Icons.settings,
+                              color: Color(0xFF6C63FF), size: 16),
+                          label: Text(
+                            'Buka Pengaturan',
+                            style: GoogleFonts.inter(
+                              color: const Color(0xFF6C63FF),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+              if (status != GpsStatus.initializing) ...[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: gps.refreshPosition,
+                    icon: const Icon(Icons.refresh,
+                        color: Color(0xFF6C63FF), size: 16),
+                    label: Text(
+                      'Perbarui',
+                      style: GoogleFonts.inter(
+                        color: const Color(0xFF6C63FF),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  Widget _buildGpsRow({
+    required IconData icon,
+    required String label,
+    required String value,
+    bool highlight = false,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, color: Colors.white30, size: 14),
+        const SizedBox(width: 6),
+        Text(
+          '$label: ',
+          style: GoogleFonts.inter(color: Colors.white38, fontSize: 12),
+        ),
+        Flexible(
+          child: Text(
+            value,
+            style: GoogleFonts.jetBrainsMono(
+              color: highlight ? const Color(0xFF00E676) : Colors.white70,
+              fontSize: highlight ? 13 : 12,
+              fontWeight: highlight ? FontWeight.w600 : FontWeight.normal,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ─── MESSAGE TYPE SELECTOR ────────────────────────────────────────────────
+  Widget _buildMessageTypeSelector() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Jenis Bantuan yang Dibutuhkan',
+          style: GoogleFonts.inter(
+            color: Colors.white70,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Obx(() {
+          final selected = controller.selectedMessageCode.value;
+          return GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 2.8,
+            children: SosMessageCode.values.map((code) {
+              final isSelected = selected == code;
+              return Semantics(
+                button: true,
+                selected: isSelected,
+                label: code.label,
+                child: GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    controller.selectMessageCode(code);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? const Color(0xFFFF3B3B).withValues(alpha: 0.15)
+                          : const Color(0xFF1A1A2E),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isSelected
+                            ? const Color(0xFFFF3B3B).withValues(alpha: 0.6)
+                            : Colors.white.withValues(alpha: 0.08),
+                        width: isSelected ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Text(
+                      code.label,
+                      style: GoogleFonts.inter(
+                        color: isSelected ? Colors.white : Colors.white54,
+                        fontSize: 13,
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.normal,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          );
+        }),
+      ],
+    );
+  }
+
+  // ─── SOS BUTTON ──────────────────────────────────────────────────────────
+  Widget _buildSosButton(BuildContext context) {
+    return Obx(() {
+      final isActive = controller.isSosActive;
+      final gpsReady = Get.find<GpsController>().hasPosition;
+
+      return Column(
+        children: [
+          // Tombol SOS Utama
+          Semantics(
+            button: true,
+            label: isActive ? 'Hentikan SOS' : 'Kirim Sinyal SOS',
+            hint: isActive
+                ? 'Tekan untuk menghentikan siaran SOS'
+                : 'Tekan untuk memancarkan sinyal darurat via Bluetooth',
+            child: GestureDetector(
+              onTap: () async {
+                HapticFeedback.heavyImpact();
+                if (isActive) {
+                  controller.cancelSos();
+                } else {
+                  await controller.activateSos();
+                }
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeInOut,
+                width: 200,
+                height: 200,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: isActive
+                        ? [
+                            const Color(0xFFFF3B3B),
+                            const Color(0xFFAA0000),
+                          ]
+                        : gpsReady
+                            ? [
+                                const Color(0xFFFF5555),
+                                const Color(0xFFCC2200),
+                              ]
+                            : [
+                                const Color(0xFF555555),
+                                const Color(0xFF333333),
+                              ],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: isActive
+                          ? const Color(0xFFFF3B3B).withValues(alpha: 0.6)
+                          : const Color(0xFFFF3B3B).withValues(alpha: 0.3),
+                      blurRadius: isActive ? 50 : 30,
+                      spreadRadius: isActive ? 10 : 0,
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (isActive)
+                      _buildPulseIndicator()
+                    else
+                      const Icon(
+                        Icons.sos_rounded,
+                        color: Colors.white,
+                        size: 64,
+                      ),
+                    const SizedBox(height: 8),
+                    Text(
+                      isActive ? 'STOP' : 'SOS',
+                      style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 4,
+                      ),
+                    ),
+                    Text(
+                      isActive ? 'Memancarkan...' : 'Tekan untuk Darurat',
+                      style: GoogleFonts.inter(
+                        color: Colors.white70,
+                        fontSize: 11,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Warning jika GPS tidak tersedia
+          if (!gpsReady) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.warning_amber, color: Colors.orange, size: 16),
+                  const SizedBox(width: 8),
+                  Text(
+                    'GPS belum aktif. SOS akan menyertakan\nlokasi terakhir yang diketahui.',
+                    style: GoogleFonts.inter(
+                      color: Colors.orange,
+                      fontSize: 12,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      );
+    });
+  }
+
+  Widget _buildPulseIndicator() {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.8, end: 1.0),
+      duration: const Duration(milliseconds: 600),
+      builder: (_, value, child) {
+        return Transform.scale(
+          scale: value,
+          child: child,
+        );
+      },
+      child: const Icon(Icons.wifi_tethering, color: Colors.white, size: 60),
+    );
+  }
+
+  // ─── STATUS CARD ──────────────────────────────────────────────────────────
+  Widget _buildStatusCard() {
+    return Obx(() {
+      final state = controller.sosState.value;
+      final payload = controller.activeSosPayload.value;
+
+      if (state == SosState.idle) return const SizedBox.shrink();
+
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFF16162A),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: state == SosState.broadcasting
+                ? const Color(0xFFFF3B3B).withValues(alpha: 0.4)
+                : Colors.orange.withValues(alpha: 0.4),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  state == SosState.broadcasting
+                      ? Icons.cell_tower
+                      : Icons.warning,
+                  color: state == SosState.broadcasting
+                      ? const Color(0xFFFF3B3B)
+                      : Colors.orange,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Status Sinyal',
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _buildStatusRow('Status', state.label),
+            if (payload != null) ...[
+              const SizedBox(height: 6),
+              _buildStatusRow('SOS ID', payload.sosId),
+              const SizedBox(height: 6),
+              _buildStatusRow('Tipe', payload.sos.messageCode.label),
+              const SizedBox(height: 6),
+              _buildStatusRow(
+                'Koordinat',
+                payload.gps.toDisplayString(),
+              ),
+            ],
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildStatusRow(String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 80,
+          child: Text(
+            label,
+            style: GoogleFonts.inter(color: Colors.white38, fontSize: 12),
+          ),
+        ),
+        const Text(' : ', style: TextStyle(color: Colors.white24)),
+        Expanded(
+          child: Text(
+            value,
+            style: GoogleFonts.inter(
+              color: Colors.white70,
+              fontSize: 12,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
