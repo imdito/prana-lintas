@@ -374,15 +374,18 @@ class SosView extends GetView<SosController> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    'Lokasi GPS',
-                    style: GoogleFonts.inter(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Text(
+                      'Lokasi GPS',
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   // Status chip
                   Container(
                     padding:

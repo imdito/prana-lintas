@@ -76,7 +76,6 @@ class BleController extends GetxController {
     // Dengarkan mode perangkat untuk menyalakan/mematikan Scanner
     _modeWorker = ever(_sosController.deviceMode, (DeviceMode mode) {
       if (mode == DeviceMode.relay) {
-        // Matikan advertiser jika ada
         _stopAdvertising();
         _startScanning();
       } else {
@@ -87,10 +86,8 @@ class BleController extends GetxController {
       }
     });
 
-    // Inisialisasi awal scanner jika mode default = relay
-    if (_sosController.isRelayMode) {
-      _startScanning();
-    }
+    // Inisialisasi awal scanner — tidak menggunakan ever() agar tidak trigger scan ganda
+    // ever() sudah dipanggil di atas, mode awal ditangani oleh _checkPermissionsProactively
   }
 
   Future<bool> requestBlePermissions() async {
@@ -116,9 +113,12 @@ class BleController extends GetxController {
   // BLE ADVERTISER (KORBAN / HP A)
   // ==========================================
 
+  // Simpan payload aktif agar bisa direspons oleh ReadRequestCallback
+  Uint8List? _cachedPayloadBytes;
+
   Future<void> _startAdvertising() async {
     if (!await requestBlePermissions()) return;
-    
+
     try {
       isAdvertising.value = true;
       bleError.value = '';
@@ -126,9 +126,23 @@ class BleController extends GetxController {
       final payload = _sosController.activeSosPayload.value;
       if (payload == null) return;
 
-      final payloadBytes = utf8.encode(payload.toJsonString());
+      _cachedPayloadBytes = Uint8List.fromList(utf8.encode(payload.toJsonString()));
 
       await bp.BlePeripheral.initialize();
+
+      // Daftarkan callback untuk merespons ketika HP Scanner membaca characteristic
+      // Tanpa ini, GATT server TIDAK pernah membalas → Scanner timeout
+      bp.BlePeripheral.setReadRequestCallback(
+        (String deviceId, String characteristicId, int offset, Uint8List? value) {
+          if (characteristicId.toLowerCase() == _characteristicUuid.toLowerCase()) {
+            return bp.ReadRequestResult(
+              value: _cachedPayloadBytes ?? Uint8List(0),
+              status: 0, // GATT_SUCCESS
+            );
+          }
+          return null;
+        },
+      );
 
       await bp.BlePeripheral.addService(
         bp.BleService(
@@ -144,7 +158,7 @@ class BleController extends GetxController {
               permissions: [
                 bp.AttributePermissions.readable.index,
               ],
-              value: Uint8List.fromList(payloadBytes),
+              value: _cachedPayloadBytes!,
             ),
           ],
         ),
@@ -173,33 +187,42 @@ class BleController extends GetxController {
   // ==========================================
 
   Future<void> _startScanning() async {
+    if (isScanning.value) return; // Cegah scan ganda
     if (!await requestBlePermissions()) return;
 
     try {
       isScanning.value = true;
       bleError.value = '';
 
-      // Set options for Android
-      await FlutterBluePlus.adapterState.where((val) => val == BluetoothAdapterState.on).first;
+      // Tunggu Bluetooth adapter dalam keadaan ON
+      await FlutterBluePlus.adapterState
+          .where((val) => val == BluetoothAdapterState.on)
+          .first
+          .timeout(const Duration(seconds: 5));
 
-      _scanSubscription = FlutterBluePlus.scanResults.listen((results) {
+      await _scanSubscription?.cancel();
+      _scanSubscription = FlutterBluePlus.onScanResults.listen((results) {
         for (ScanResult r in results) {
           final advName = r.advertisementData.advName;
           final platformName = r.device.platformName;
-          final serviceUuids = r.advertisementData.serviceUuids.map((e) => e.toString().toLowerCase()).toList();
+          final serviceUuids = r.advertisementData.serviceUuids
+              .map((e) => e.toString().toLowerCase())
+              .toList();
 
-          // Deteksi via Service UUID atau Local Name PranaSOS
-          if (serviceUuids.contains(_serviceUuid.toLowerCase()) ||
+          final isOurs = serviceUuids.contains(_serviceUuid.toLowerCase()) ||
               advName == "PranaSOS" ||
-              platformName == "PranaSOS") {
+              platformName == "PranaSOS";
+
+          if (isOurs) {
             _connectAndReadPayload(r.device);
           }
         }
       });
 
-      // Mulai scan (tanpa hardware filter agar compatible dengan semua chipset HP Android)
+      // Scan tanpa hardware filter — lebih kompatibel antar chipset Android
       await FlutterBluePlus.startScan(
         continuousUpdates: true,
+        androidUsesFineLocation: true,
       );
     } catch (e) {
       bleError.value = "Gagal memindai BLE: $e";
@@ -213,19 +236,27 @@ class BleController extends GetxController {
     isScanning.value = false;
   }
 
+  // Set untuk mencegah koneksi simultan ke device yang sama
+  final Set<String> _connectingDevices = {};
+
   Future<void> _connectAndReadPayload(BluetoothDevice device) async {
+    final deviceId = device.remoteId.str;
+    // Cegah multi-koneksi ke device yang sama secara bersamaan
+    if (_connectingDevices.contains(deviceId)) return;
+    if (device.isConnected) return;
+    _connectingDevices.add(deviceId);
+
     try {
-      // Cegah multi-koneksi jika sudah connected
-      if (device.isConnected) return;
-      
-      await device.connect(timeout: const Duration(seconds: 5));
+      await device.connect(
+        timeout: const Duration(seconds: 8),
+        autoConnect: false,
+      );
       List<BluetoothService> services = await device.discoverServices();
-      
+
       for (BluetoothService service in services) {
-        if (service.uuid.toString() == _serviceUuid) {
+        if (service.uuid.toString().toLowerCase() == _serviceUuid.toLowerCase()) {
           for (BluetoothCharacteristic characteristic in service.characteristics) {
-            if (characteristic.uuid.toString() == _characteristicUuid) {
-              // Baca payload
+            if (characteristic.uuid.toString().toLowerCase() == _characteristicUuid.toLowerCase()) {
               List<int> value = await characteristic.read();
               if (value.isNotEmpty) {
                 String jsonString = utf8.decode(value);
@@ -237,10 +268,10 @@ class BleController extends GetxController {
       }
     } catch (e) {
       // ignore: avoid_print
-      print("Gagal membaca payload dari perangkat: $e");
+      print("Gagal membaca payload dari perangkat $deviceId: $e");
     } finally {
-      // Putus koneksi agar device bisa di-scan lagi jika perlu, atau hemat baterai
-      await device.disconnect();
+      _connectingDevices.remove(deviceId);
+      try { await device.disconnect(); } catch (_) {}
     }
   }
 
