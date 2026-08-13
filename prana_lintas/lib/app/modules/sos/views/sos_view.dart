@@ -8,7 +8,9 @@ import '../../../controllers/sos_controller.dart';
 import '../../../controllers/gps_controller.dart';
 import '../../../controllers/ble_controller.dart';
 import '../../../data/models/sos_payload_model.dart';
-import '../../../data/models/sos_payload_model.dart';
+import '../../../data/models/relay_sos_item_model.dart';
+import '../../../data/services/connectivity_service.dart';
+import '../../../data/providers/api_provider.dart';
 
 class SosView extends GetView<SosController> {
   const SosView({super.key});
@@ -850,21 +852,70 @@ class SosView extends GetView<SosController> {
   Widget _buildRelayScanner() {
     return Obx(() {
       final ble = Get.find<BleController>();
-      
+      final connectivity = Get.isRegistered<ConnectivityService>()
+          ? Get.find<ConnectivityService>()
+          : null;
+      final isOnline = connectivity?.isOnline.value ?? false;
+
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Banner Status Koneksi Internet & Config Backend
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: isOnline
+                  ? const Color(0xFF00E676).withValues(alpha: 0.1)
+                  : Colors.amber.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isOnline
+                    ? const Color(0xFF00E676).withValues(alpha: 0.3)
+                    : Colors.amber.withValues(alpha: 0.3),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  isOnline ? Icons.wifi : Icons.wifi_off,
+                  color: isOnline ? const Color(0xFF00E676) : Colors.amber,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    isOnline
+                        ? 'Internet Aktif (Auto-POST Server)'
+                        : 'Offline: Sinyal akan di-queue & dikirim saat terhubung',
+                    style: GoogleFonts.inter(
+                      color: isOnline ? const Color(0xFF00E676) : Colors.amber,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.settings, color: Colors.white70, size: 20),
+                  onPressed: () => _showBackendConfigDialog(Get.context!),
+                  tooltip: 'Atur IP Backend Server',
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Banner Scanner BLE
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: ble.isScanning.value 
-                ? const Color(0xFF00E676).withValues(alpha: 0.1)
-                : Colors.orange.withValues(alpha: 0.1),
+              color: ble.isScanning.value
+                  ? const Color(0xFF00E676).withValues(alpha: 0.1)
+                  : Colors.orange.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: ble.isScanning.value 
-                  ? const Color(0xFF00E676).withValues(alpha: 0.3)
-                  : Colors.orange.withValues(alpha: 0.3),
+                color: ble.isScanning.value
+                    ? const Color(0xFF00E676).withValues(alpha: 0.3)
+                    : Colors.orange.withValues(alpha: 0.3),
               ),
             ),
             child: Row(
@@ -888,7 +939,7 @@ class SosView extends GetView<SosController> {
                         ),
                       ),
                       Text(
-                        'Mencari sinyal SOS di sekitar...',
+                        'ID Relay: ${ble.relayDeviceId.value.isNotEmpty ? ble.relayDeviceId.value : 'Generating...'}',
                         style: GoogleFonts.inter(
                           color: Colors.white60,
                           fontSize: 12,
@@ -917,16 +968,32 @@ class SosView extends GetView<SosController> {
             ),
           ],
           const SizedBox(height: 24),
-          Text(
-            'Sinyal Tertangkap (${ble.detectedSosPayloads.length})',
-            style: GoogleFonts.inter(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Sinyal Tertangkap (${ble.detectedRelayItems.length})',
+                style: GoogleFonts.inter(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              if (ble.detectedRelayItems.any((item) =>
+                  item.status == RelaySendStatus.queued ||
+                  item.status == RelaySendStatus.failed))
+                TextButton.icon(
+                  onPressed: () => ble.flushQueuedPayloads(),
+                  icon: const Icon(Icons.refresh, size: 16, color: Color(0xFF00E676)),
+                  label: Text(
+                    'Kirim Antrean',
+                    style: GoogleFonts.inter(color: const Color(0xFF00E676), fontSize: 12),
+                  ),
+                )
+            ],
           ),
           const SizedBox(height: 12),
-          if (ble.detectedSosPayloads.isEmpty)
+          if (ble.detectedRelayItems.isEmpty)
             Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 40),
@@ -940,16 +1007,43 @@ class SosView extends GetView<SosController> {
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: ble.detectedSosPayloads.length,
+              itemCount: ble.detectedRelayItems.length,
               separatorBuilder: (context, index) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
-                final payload = ble.detectedSosPayloads[index];
+                final item = ble.detectedRelayItems[index];
+                final payload = item.payload;
+
+                Color statusColor;
+                IconData statusIcon;
+                switch (item.status) {
+                  case RelaySendStatus.sent:
+                    statusColor = const Color(0xFF00E676);
+                    statusIcon = Icons.check_circle_outline;
+                    break;
+                  case RelaySendStatus.sending:
+                    statusColor = Colors.lightBlueAccent;
+                    statusIcon = Icons.sync;
+                    break;
+                  case RelaySendStatus.queued:
+                    statusColor = Colors.amber;
+                    statusIcon = Icons.hourglass_top;
+                    break;
+                  case RelaySendStatus.failed:
+                    statusColor = Colors.redAccent;
+                    statusIcon = Icons.error_outline;
+                    break;
+                  case RelaySendStatus.detected:
+                    statusColor = Colors.white54;
+                    statusIcon = Icons.sensors;
+                    break;
+                }
+
                 return Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: const Color(0xFF16162A),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.white12),
+                    border: Border.all(color: statusColor.withValues(alpha: 0.3)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -972,14 +1066,26 @@ class SosView extends GetView<SosController> {
                               ),
                             ),
                           ),
-                          Text(
-                            DateFormat('HH:mm:ss').format(
-                              DateTime.fromMillisecondsSinceEpoch(payload.timestampUnix * 1000)
-                            ),
-                            style: GoogleFonts.jetBrainsMono(
-                              color: Colors.white38,
-                              fontSize: 12,
-                            ),
+                          Row(
+                            children: [
+                              if (item.rssi != null) ...[
+                                Text(
+                                  '📶 ${item.rssi} dBm',
+                                  style: GoogleFonts.jetBrainsMono(
+                                    color: Colors.white54,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                              ],
+                              Text(
+                                DateFormat('HH:mm:ss').format(item.receivedAt),
+                                style: GoogleFonts.jetBrainsMono(
+                                  color: Colors.white38,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -987,6 +1093,55 @@ class SosView extends GetView<SosController> {
                       _buildStatusRow('Koordinat', payload.gps.toDisplayString()),
                       const SizedBox(height: 4),
                       _buildStatusRow('Sender ID', payload.senderDeviceId),
+                      const SizedBox(height: 8),
+                      const Divider(color: Colors.white10),
+                      const SizedBox(height: 4),
+
+                      // Status Pengiriman ke Backend
+                      Row(
+                        children: [
+                          Icon(statusIcon, color: statusColor, size: 16),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              item.status.label,
+                              style: GoogleFonts.inter(
+                                color: statusColor,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (item.status == RelaySendStatus.queued ||
+                              item.status == RelaySendStatus.failed)
+                            GestureDetector(
+                              onTap: () => ble.flushQueuedPayloads(),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: statusColor.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: statusColor.withValues(alpha: 0.4)),
+                                ),
+                                child: Text(
+                                  'Coba lagi',
+                                  style: GoogleFonts.inter(
+                                    color: statusColor,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (item.errorMessage != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          item.errorMessage!,
+                          style: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
+                        ),
+                      ],
                     ],
                   ),
                 );
@@ -995,5 +1150,66 @@ class SosView extends GetView<SosController> {
         ],
       );
     });
+  }
+
+  void _showBackendConfigDialog(BuildContext context) async {
+    final currentUrl = await ApiProvider.getBaseUrl();
+    final textController = TextEditingController(text: currentUrl);
+
+    if (!context.mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF16162A),
+        title: Text(
+          'Konfigurasi Backend API',
+          style: GoogleFonts.inter(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Masukkan IP laptop/server tempat Express.js berjalan:',
+              style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: textController,
+              style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 13),
+              decoration: InputDecoration(
+                hintText: 'http://192.168.1.X:3000/api/v1',
+                hintStyle: const TextStyle(color: Colors.white24),
+                filled: true,
+                fillColor: Colors.black26,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal', style: TextStyle(color: Colors.white38)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              await ApiProvider.setBaseUrl(textController.text);
+              if (ctx.mounted) Navigator.pop(ctx);
+              Get.snackbar(
+                'Sukses',
+                'URL Backend diperbarui ke ${textController.text}',
+                snackPosition: SnackPosition.BOTTOM,
+                backgroundColor: const Color(0xFF00E676),
+                colorText: Colors.black,
+              );
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00E676)),
+            child: const Text('Simpan', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
   }
 }

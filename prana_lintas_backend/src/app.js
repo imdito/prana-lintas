@@ -54,10 +54,13 @@ app.get('/health', (req, res) => {
   });
 });
 
+const { getStatsHandler } = require('./controllers/sos.controller');
+
 // ============================================================
 // API ROUTES
 // ============================================================
 
+app.get('/api/v1/stats', getStatsHandler);
 app.use('/api/v1/sos', sosRoutes);
 
 // ============================================================

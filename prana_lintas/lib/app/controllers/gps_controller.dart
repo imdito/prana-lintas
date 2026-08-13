@@ -1,5 +1,6 @@
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
+import '../data/models/sos_payload_model.dart';
 
 /// Controller untuk mengelola GPS: request permission, stream posisi real-time,
 /// dan menyediakan koordinat terkini sebagai reactive state.
@@ -26,6 +27,17 @@ class GpsController extends GetxController {
   double? get altitude => currentPosition.value?.altitude;
   bool get hasPosition => currentPosition.value != null;
   bool get isReady => gpsStatus.value == GpsStatus.streaming;
+
+  GpsData? get currentGpsData {
+    final pos = currentPosition.value;
+    if (pos == null) return null;
+    return GpsData(
+      latitude: pos.latitude,
+      longitude: pos.longitude,
+      accuracyMeters: pos.accuracy,
+      altitudeMeters: pos.altitude,
+    );
+  }
 
   @override
   void onInit() {

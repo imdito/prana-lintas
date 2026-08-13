@@ -9,11 +9,18 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../data/models/sos_payload_model.dart';
+import '../data/models/relay_sos_item_model.dart';
+import '../data/providers/api_provider.dart';
+import '../data/services/connectivity_service.dart';
+import '../data/services/device_info_service.dart';
 import 'sos_controller.dart';
 
 class BleController extends GetxController {
   final SosController _sosController = Get.find<SosController>();
   final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
+
+  final ApiProvider _apiProvider = ApiProvider();
+  late final ConnectivityService _connectivityService;
 
   static const String _serviceUuid = "88c6cfa9-a0a4-4cc4-850d-d04b6bdf69a2";
   static const String _characteristicUuid = "f33dbbd2-55be-4357-9d7a-cfb3d8f8a149";
@@ -22,9 +29,11 @@ class BleController extends GetxController {
   final RxBool isScanning = false.obs;
   final RxString bleError = ''.obs;
   final RxBool hasBlePermission = false.obs;
+  final RxString relayDeviceId = ''.obs;
 
-  // Anti-duplikasi cache
+  // Anti-duplikasi cache & daftar RelaySosItem untuk UI & Auto-POST
   final RxList<SosPayload> detectedSosPayloads = <SosPayload>[].obs;
+  final RxList<RelaySosItem> detectedRelayItems = <RelaySosItem>[].obs;
   final Set<String> _processedSosIds = {};
 
   StreamSubscription? _scanSubscription;
@@ -34,9 +43,25 @@ class BleController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _initServices();
     _initNotifications();
     _checkPermissionsProactively();
     _listenToSosState();
+  }
+
+  Future<void> _initServices() async {
+    if (Get.isRegistered<ConnectivityService>()) {
+      _connectivityService = Get.find<ConnectivityService>();
+    } else {
+      _connectivityService = Get.put(ConnectivityService());
+    }
+
+    // Daftarkan callback saat koneksi internet kembali aktif untuk flush queue
+    _connectivityService.onConnectionRestored = () {
+      flushQueuedPayloads();
+    };
+
+    relayDeviceId.value = await DeviceInfoService.getDeviceId();
   }
 
   Future<void> _checkPermissionsProactively() async {
@@ -214,7 +239,7 @@ class BleController extends GetxController {
               platformName == "PranaSOS";
 
           if (isOurs) {
-            _connectAndReadPayload(r.device);
+            _connectAndReadPayload(r.device, rssi: r.rssi);
           }
         }
       });
@@ -239,7 +264,7 @@ class BleController extends GetxController {
   // Set untuk mencegah koneksi simultan ke device yang sama
   final Set<String> _connectingDevices = {};
 
-  Future<void> _connectAndReadPayload(BluetoothDevice device) async {
+  Future<void> _connectAndReadPayload(BluetoothDevice device, {int? rssi}) async {
     final deviceId = device.remoteId.str;
     // Cegah multi-koneksi ke device yang sama secara bersamaan
     if (_connectingDevices.contains(deviceId)) return;
@@ -260,7 +285,7 @@ class BleController extends GetxController {
               List<int> value = await characteristic.read();
               if (value.isNotEmpty) {
                 String jsonString = utf8.decode(value);
-                _processReceivedPayload(jsonString);
+                _processReceivedPayload(jsonString, rssi: rssi);
               }
             }
           }
@@ -275,27 +300,86 @@ class BleController extends GetxController {
     }
   }
 
-  void _processReceivedPayload(String jsonString) {
+  void _processReceivedPayload(String jsonString, {int? rssi}) {
     try {
       SosPayload payload = SosPayload.fromJsonString(jsonString);
-      
+
       // 1. Anti-duplikasi: Cek apakah sos_id sudah pernah diproses di session ini
       if (_processedSosIds.contains(payload.sosId)) {
         return;
       }
       _processedSosIds.add(payload.sosId);
-      
-      // 2. Simpan ke daftar reaktif untuk ditampilkan di UI
+
+      // 2. Simpan ke daftar reaktif
       detectedSosPayloads.insert(0, payload);
+
+      final relayItem = RelaySosItem(
+        payload: payload,
+        rssi: rssi,
+        status: RelaySendStatus.detected,
+      );
+      detectedRelayItems.insert(0, relayItem);
 
       // 3. Tampilkan Notifikasi Lokal
       _showNotification(payload);
 
-      // 4. (Sprint 3) Auto-POST ke REST API akan di-handle di sini nanti via ApiProvider
+      // 4. (Sprint 3) Auto-POST ke REST API backend atau Antre jika offline
+      _forwardPayloadToBackend(relayItem);
 
     } catch (e) {
       // ignore: avoid_print
       print("Invalid SOS payload format: $e");
+    }
+  }
+
+  /// Meneruskan payload SOS dari Relay ke Express.js Backend via ApiProvider
+  Future<void> _forwardPayloadToBackend(RelaySosItem item) async {
+    final isOnline = await _connectivityService.checkConnection();
+
+    if (!isOnline) {
+      item.status = RelaySendStatus.queued;
+      item.errorMessage = 'Offline: Menunggu koneksi internet...';
+      detectedRelayItems.refresh();
+      return;
+    }
+
+    try {
+      item.status = RelaySendStatus.sending;
+      item.errorMessage = null;
+      detectedRelayItems.refresh();
+
+      final success = await _apiProvider.postSosPayload(
+        item.payload,
+        rssi: item.rssi,
+        relayDeviceId: relayDeviceId.value,
+        relayGps: _sosController.gps.currentGpsData,
+      );
+
+      if (success) {
+        item.status = RelaySendStatus.sent;
+        item.errorMessage = null;
+      } else {
+        item.status = RelaySendStatus.queued;
+        item.errorMessage = 'Server tidak merespons. Mengantre...';
+      }
+    } catch (e) {
+      item.status = RelaySendStatus.queued;
+      item.errorMessage = 'Gagal terhubung ke server: $e';
+    } finally {
+      detectedRelayItems.refresh();
+    }
+  }
+
+  /// Memproses ulang pengiriman semua item yang masih dalam status queued/failed (dipanggil saat online kembali)
+  Future<void> flushQueuedPayloads() async {
+    final queuedItems = detectedRelayItems
+        .where((item) =>
+            item.status == RelaySendStatus.queued ||
+            item.status == RelaySendStatus.failed)
+        .toList();
+
+    for (final item in queuedItems) {
+      await _forwardPayloadToBackend(item);
     }
   }
 
