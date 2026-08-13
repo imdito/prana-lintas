@@ -184,16 +184,21 @@ class BleController extends GetxController {
 
       _scanSubscription = FlutterBluePlus.scanResults.listen((results) {
         for (ScanResult r in results) {
-          // Check if device advertises our service UUID
-          if (r.advertisementData.serviceUuids.contains(Guid(_serviceUuid))) {
+          final advName = r.advertisementData.advName;
+          final platformName = r.device.platformName;
+          final serviceUuids = r.advertisementData.serviceUuids.map((e) => e.toString().toLowerCase()).toList();
+
+          // Deteksi via Service UUID atau Local Name PranaSOS
+          if (serviceUuids.contains(_serviceUuid.toLowerCase()) ||
+              advName == "PranaSOS" ||
+              platformName == "PranaSOS") {
             _connectAndReadPayload(r.device);
           }
         }
       });
 
-      // Mulai scan (continuous)
+      // Mulai scan (tanpa hardware filter agar compatible dengan semua chipset HP Android)
       await FlutterBluePlus.startScan(
-        withServices: [Guid(_serviceUuid)],
         continuousUpdates: true,
       );
     } catch (e) {
