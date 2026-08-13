@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 
 import '../../../controllers/sos_controller.dart';
 import '../../../controllers/gps_controller.dart';
+import '../../../controllers/ble_controller.dart';
+import '../../../data/models/sos_payload_model.dart';
 import '../../../data/models/sos_payload_model.dart';
 
 class SosView extends GetView<SosController> {
@@ -27,13 +29,24 @@ class SosView extends GetView<SosController> {
                     const SizedBox(height: 16),
                     _buildModeSelector(),
                     const SizedBox(height: 24),
+                    const SizedBox(height: 24),
                     _buildGpsCard(),
                     const SizedBox(height: 24),
-                    _buildMessageTypeSelector(),
-                    const SizedBox(height: 32),
-                    _buildSosButton(context),
-                    const SizedBox(height: 20),
-                    _buildStatusCard(),
+                    Obx(() {
+                      if (controller.isVictimMode) {
+                        return Column(
+                          children: [
+                            _buildMessageTypeSelector(),
+                            const SizedBox(height: 32),
+                            _buildSosButton(context),
+                            const SizedBox(height: 20),
+                            _buildStatusCard(),
+                          ],
+                        );
+                      } else {
+                        return _buildRelayScanner();
+                      }
+                    }),
                     const SizedBox(height: 32),
                   ],
                 ),
@@ -715,5 +728,156 @@ class SosView extends GetView<SosController> {
         ),
       ],
     );
+  }
+
+  // ─── RELAY SCANNER UI ─────────────────────────────────────────────────────
+  Widget _buildRelayScanner() {
+    return Obx(() {
+      final ble = Get.find<BleController>();
+      
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: ble.isScanning.value 
+                ? const Color(0xFF00E676).withValues(alpha: 0.1)
+                : Colors.orange.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: ble.isScanning.value 
+                  ? const Color(0xFF00E676).withValues(alpha: 0.3)
+                  : Colors.orange.withValues(alpha: 0.3),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  ble.isScanning.value ? Icons.bluetooth_searching : Icons.bluetooth_disabled,
+                  color: ble.isScanning.value ? const Color(0xFF00E676) : Colors.orange,
+                  size: 24,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Scanner BLE Aktif',
+                        style: GoogleFonts.inter(
+                          color: ble.isScanning.value ? const Color(0xFF00E676) : Colors.orange,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                      Text(
+                        'Mencari sinyal SOS di sekitar...',
+                        style: GoogleFonts.inter(
+                          color: Colors.white60,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (ble.isScanning.value)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF00E676)),
+                    ),
+                  )
+              ],
+            ),
+          ),
+          if (ble.bleError.value.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              ble.bleError.value,
+              style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+            ),
+          ],
+          const SizedBox(height: 24),
+          Text(
+            'Sinyal Tertangkap (${ble.detectedSosPayloads.length})',
+            style: GoogleFonts.inter(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (ble.detectedSosPayloads.isEmpty)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Text(
+                  'Belum ada sinyal terdeteksi.',
+                  style: GoogleFonts.inter(color: Colors.white38),
+                ),
+              ),
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: ble.detectedSosPayloads.length,
+              separatorBuilder: (context, index) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final payload = ble.detectedSosPayloads[index];
+                return Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF16162A),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.white12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFF3B3B).withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              payload.sos.messageCode.label,
+                              style: GoogleFonts.inter(
+                                color: const Color(0xFFFF3B3B),
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            DateFormat('HH:mm:ss').format(
+                              DateTime.fromMillisecondsSinceEpoch(payload.timestampUnix * 1000)
+                            ),
+                            style: GoogleFonts.jetBrainsMono(
+                              color: Colors.white38,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      _buildStatusRow('Koordinat', payload.gps.toDisplayString()),
+                      const SizedBox(height: 4),
+                      _buildStatusRow('Sender ID', payload.senderDeviceId),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      );
+    });
   }
 }

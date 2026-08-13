@@ -37,6 +37,7 @@ dependencies:
 
   # === UI / FONTS ===
   google_fonts: ^6.2.1
+  ble_peripheral: ^2.4.0
 
 dev_dependencies:
   flutter_test:
