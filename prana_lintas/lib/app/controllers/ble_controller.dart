@@ -21,6 +21,7 @@ class BleController extends GetxController {
   final RxBool isAdvertising = false.obs;
   final RxBool isScanning = false.obs;
   final RxString bleError = ''.obs;
+  final RxBool hasBlePermission = false.obs;
 
   // Anti-duplikasi cache
   final RxList<SosPayload> detectedSosPayloads = <SosPayload>[].obs;
@@ -34,7 +35,15 @@ class BleController extends GetxController {
   void onInit() {
     super.onInit();
     _initNotifications();
+    _checkPermissionsProactively();
     _listenToSosState();
+  }
+
+  Future<void> _checkPermissionsProactively() async {
+    bool granted = await requestBlePermissions();
+    if (granted && _sosController.isRelayMode) {
+      _startScanning();
+    }
   }
 
   @override
@@ -84,7 +93,7 @@ class BleController extends GetxController {
     }
   }
 
-  Future<bool> _checkPermissions() async {
+  Future<bool> requestBlePermissions() async {
     Map<Permission, PermissionStatus> statuses = await [
       Permission.bluetooth,
       Permission.bluetoothAdvertise,
@@ -96,7 +105,10 @@ class BleController extends GetxController {
     bool allGranted = statuses.values.every((status) => status.isGranted);
     if (!allGranted) {
       bleError.value = "Izin Bluetooth atau Lokasi tidak diberikan.";
+    } else {
+      bleError.value = "";
     }
+    hasBlePermission.value = allGranted;
     return allGranted;
   }
 
@@ -105,7 +117,7 @@ class BleController extends GetxController {
   // ==========================================
 
   Future<void> _startAdvertising() async {
-    if (!await _checkPermissions()) return;
+    if (!await requestBlePermissions()) return;
     
     try {
       isAdvertising.value = true;
@@ -161,7 +173,7 @@ class BleController extends GetxController {
   // ==========================================
 
   Future<void> _startScanning() async {
-    if (!await _checkPermissions()) return;
+    if (!await requestBlePermissions()) return;
 
     try {
       isScanning.value = true;

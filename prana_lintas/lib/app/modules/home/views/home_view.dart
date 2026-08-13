@@ -174,7 +174,7 @@ class HomeView extends GetView<HomeController> {
         physics: const NeverScrollableScrollPhysics(),
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
-        childAspectRatio: 1.35,
+        childAspectRatio: 0.95,
         children: features.map((f) => _buildFeatureCard(f)).toList(),
       ),
     );

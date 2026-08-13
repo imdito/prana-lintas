@@ -29,6 +29,7 @@ class SosView extends GetView<SosController> {
                     const SizedBox(height: 16),
                     _buildModeSelector(),
                     const SizedBox(height: 24),
+                    _buildBleCard(),
                     const SizedBox(height: 24),
                     _buildGpsCard(),
                     const SizedBox(height: 24),
@@ -85,28 +86,34 @@ class SosView extends GetView<SosController> {
             child: const Icon(Icons.sos_rounded, color: Colors.white, size: 20),
           ),
           const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Prana Lintas',
-                style: GoogleFonts.inter(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.3,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Prana Lintas',
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.3,
+                  ),
                 ),
-              ),
-              Text(
-                'Sistem Komunikasi Darurat',
-                style: GoogleFonts.inter(
-                  color: Colors.white38,
-                  fontSize: 11,
+                Text(
+                  'Sistem Komunikasi Darurat',
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  style: GoogleFonts.inter(
+                    color: Colors.white38,
+                    fontSize: 11,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
           // Device ID badge
           Obx(() => Container(
                 padding:
@@ -216,6 +223,112 @@ class SosView extends GetView<SosController> {
         ),
       ),
     );
+  }
+
+  // ─── BLE CARD ─────────────────────────────────────────────────────────────
+  Widget _buildBleCard() {
+    return Obx(() {
+      final ble = Get.find<BleController>();
+      final isGranted = ble.hasBlePermission.value;
+
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFF16162A),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isGranted
+                ? const Color(0xFF00E676).withValues(alpha: 0.4)
+                : Colors.orange.withValues(alpha: 0.4),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: isGranted
+                        ? const Color(0xFF00E676).withValues(alpha: 0.15)
+                        : Colors.orange.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    isGranted ? Icons.bluetooth_connected : Icons.bluetooth_disabled,
+                    color: isGranted ? const Color(0xFF00E676) : Colors.orange,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Perizinan Bluetooth',
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    style: GoogleFonts.inter(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: isGranted
+                        ? const Color(0xFF00E676).withValues(alpha: 0.1)
+                        : Colors.orange.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isGranted
+                          ? const Color(0xFF00E676).withValues(alpha: 0.4)
+                          : Colors.orange.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Text(
+                    isGranted ? 'Akses Diizinkan' : 'Belum Diizinkan',
+                    style: GoogleFonts.inter(
+                      color: isGranted ? const Color(0xFF00E676) : Colors.orange,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (!isGranted) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Aplikasi butuh izin Bluetooth dan Lokasi agar dapat mencari dan memancarkan sinyal darurat tanpa internet.',
+                style: GoogleFonts.inter(
+                  color: Colors.white54,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => ble.requestBlePermissions(),
+                  icon: const Icon(Icons.security, color: Color(0xFF6C63FF), size: 16),
+                  label: Text(
+                    'Minta Izin',
+                    style: GoogleFonts.inter(
+                      color: const Color(0xFF6C63FF),
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    });
   }
 
   // ─── GPS CARD ─────────────────────────────────────────────────────────────
