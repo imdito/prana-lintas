@@ -38,26 +38,29 @@ class PranaLintasApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF0F0F1A),
+        scaffoldBackgroundColor: const Color(0xFF121212),
         colorScheme: const ColorScheme.dark(
-          primary: Color(0xFFFF3B3B),
-          secondary: Color(0xFF6C63FF),
-          surface: Color(0xFF16162A),
-          onPrimary: Colors.white,
-          onSecondary: Colors.white,
-          onSurface: Colors.white,
+          primary: Color(0xFFD32F2F),
+          secondary: Color(0xFFE65100),
+          surface: Color(0xFF1E1E1E),
+          onPrimary: Color(0xFFF3F4F6),
+          onSecondary: Color(0xFFF3F4F6),
+          onSurface: Color(0xFFF3F4F6),
         ),
-        textTheme: GoogleFonts.interTextTheme(
+        textTheme: GoogleFonts.atkinsonHyperlegibleTextTheme(
           ThemeData.dark().textTheme,
+        ).apply(
+          bodyColor: const Color(0xFFF3F4F6),
+          displayColor: const Color(0xFFF3F4F6),
         ),
         // Ukuran font standar (tidak di-override di ThemeData)
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF16162A),
+          backgroundColor: Color(0xFF1E1E1E),
           elevation: 0,
           centerTitle: true,
-          iconTheme: IconThemeData(color: Colors.white),
+          iconTheme: IconThemeData(color: Color(0xFFF3F4F6)),
           titleTextStyle: TextStyle(
-            color: Colors.white,
+            color: Color(0xFFF3F4F6),
             fontSize: 18,
             fontWeight: FontWeight.w700,
           ),
@@ -68,14 +71,14 @@ class PranaLintasApp extends StatelessWidget {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),
-            textStyle: GoogleFonts.inter(
+            textStyle: GoogleFonts.atkinsonHyperlegible(
               fontSize: 16,
               fontWeight: FontWeight.w700,
             ),
           ),
         ),
         cardTheme: CardThemeData(
-          color: const Color(0xFF16162A),
+          color: const Color(0xFF1E1E1E),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),

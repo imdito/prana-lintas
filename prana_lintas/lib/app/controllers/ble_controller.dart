@@ -397,7 +397,7 @@ class BleController extends GetxController {
     
     await _localNotifications.show(
       payload.sosId.hashCode, // Unique ID per SOS
-      '⚠️ Sinyal SOS Terdeteksi!',
+      'Sinyal SOS Terdeteksi!',
       'Lokasi korban: ${payload.gps.toDisplayString()}',
       notifDetails,
     );

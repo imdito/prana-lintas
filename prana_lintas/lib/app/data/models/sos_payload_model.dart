@@ -147,10 +147,10 @@ enum SosStatus {
 
 /// Enum kode pesan / tipe bencana
 enum SosMessageCode {
-  generic('SOS_GENERIC', '🆘 Butuh Bantuan'),
-  injured('SOS_INJURED', '🩹 Terluka / Sakit'),
-  trapped('SOS_TRAPPED', '🚧 Terjebak / Tertimpa'),
-  flood('SOS_FLOOD', '🌊 Banjir');
+  generic('SOS_GENERIC', 'Butuh Bantuan'),
+  injured('SOS_INJURED', 'Terluka / Sakit'),
+  trapped('SOS_TRAPPED', 'Terjebak / Tertimpa'),
+  flood('SOS_FLOOD', 'Banjir');
 
   final String value;
   final String label;

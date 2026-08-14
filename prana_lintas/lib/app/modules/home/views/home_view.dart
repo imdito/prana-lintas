@@ -12,7 +12,7 @@ class HomeView extends GetView<HomeController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F1A),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: SafeArea(
@@ -22,8 +22,8 @@ class HomeView extends GetView<HomeController> {
                 child: SingleChildScrollView(
                   child: Column(
                     children: [
-                      _buildHeroSection(),
-                      _buildInfoCards(),
+                      _buildHeroSection(context),
+                      _buildInfoCards(context),
                       _buildActionButton(context),
                       const SizedBox(height: 40),
                     ],
@@ -38,57 +38,45 @@ class HomeView extends GetView<HomeController> {
   }
 
   // ─── HERO SECTION ─────────────────────────────────────────────────────────
-  Widget _buildHeroSection() {
+  Widget _buildHeroSection(BuildContext context) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(24, 48, 24, 40),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF1A1A3E), Color(0xFF0F0F1A)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
       ),
       child: Column(
         children: [
-          // Logo Animated Container
+          // Logo Container (Flat, High Contrast, Solid Red)
           Container(
             width: 100,
             height: 100,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: const RadialGradient(
-                colors: [Color(0xFFFF3B3B), Color(0xFF6C1FFF)],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFFF3B3B).withValues(alpha: 0.5),
-                  blurRadius: 40,
-                  spreadRadius: 5,
-                ),
-              ],
+              color: Theme.of(context).colorScheme.primary,
+              border: Border.all(color: Colors.white24, width: 2),
             ),
             child: const Icon(
               Icons.sos_rounded,
-              color: Colors.white,
+              color: Color(0xFFF3F4F6),
               size: 52,
             ),
           ),
           const SizedBox(height: 24),
           Text(
             'Prana Lintas',
-            style: GoogleFonts.inter(
-              color: Colors.white,
+            style: GoogleFonts.atkinsonHyperlegible(
+              color: const Color(0xFFF3F4F6),
               fontSize: 36,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               letterSpacing: -0.5,
             ),
           ),
           const SizedBox(height: 8),
           Text(
             'Sistem Komunikasi Darurat\nTanpa Internet — Untuk Semua',
-            style: GoogleFonts.inter(
-              color: Colors.white54,
+            style: GoogleFonts.atkinsonHyperlegible(
+              color: const Color(0xFF9CA3AF),
               fontSize: 16,
               height: 1.5,
             ),
@@ -106,10 +94,10 @@ class HomeView extends GetView<HomeController> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF00E676).withValues(alpha: 0.1),
+        color: const Color(0xFF2E7D32).withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(30),
         border: Border.all(
-          color: const Color(0xFF00E676).withValues(alpha: 0.4),
+          color: const Color(0xFF2E7D32).withValues(alpha: 0.4),
         ),
       ),
       child: Row(
@@ -119,17 +107,17 @@ class HomeView extends GetView<HomeController> {
             width: 8,
             height: 8,
             decoration: const BoxDecoration(
-              color: Color(0xFF00E676),
+              color: Color(0xFF2E7D32),
               shape: BoxShape.circle,
             ),
           ),
           const SizedBox(width: 8),
           Text(
             'Sistem Siap Beroperasi',
-            style: GoogleFonts.inter(
-              color: const Color(0xFF00E676),
+            style: GoogleFonts.atkinsonHyperlegible(
+              color: const Color(0xFF2E7D32),
               fontSize: 13,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -138,91 +126,98 @@ class HomeView extends GetView<HomeController> {
   }
 
   // ─── INFO CARDS ───────────────────────────────────────────────────────────
-  Widget _buildInfoCards() {
+  Widget _buildInfoCards(BuildContext context) {
     final features = [
       {
-        'icon': Icons.bluetooth,
+        'icon': Icons.bluetooth_rounded,
         'color': const Color(0xFF4FC3F7),
         'title': 'BLE Mesh',
-        'desc': 'Kirim sinyal SOS via\nBluetooth tanpa internet',
+        'desc': 'Kirim sinyal SOS via Bluetooth tanpa internet',
       },
       {
-        'icon': Icons.gps_fixed,
-        'color': const Color(0xFF00E676),
+        'icon': Icons.gps_fixed_rounded,
+        'color': const Color(0xFF2E7D32),
         'title': 'GPS Offline',
-        'desc': 'Lokasi akurat tanpa\nmemerlukan koneksi data',
+        'desc': 'Lokasi akurat tanpa memerlukan koneksi data',
       },
       {
-        'icon': Icons.people_alt,
-        'color': const Color(0xFFFFB74D),
+        'icon': Icons.people_alt_rounded,
+        'color': const Color(0xFFFBC02D),
         'title': 'Relay Warga',
-        'desc': 'Sinyal diteruskan lewat\nHP warga sekitar',
+        'desc': 'Sinyal diteruskan lewat HP warga sekitar',
       },
       {
-        'icon': Icons.accessibility_new,
-        'color': const Color(0xFFCE93D8),
+        'icon': Icons.accessibility_new_rounded,
+        'color': Theme.of(context).colorScheme.secondary,
         'title': 'Ramah Difabel',
-        'desc': 'UI besar, kontras tinggi,\ndukungan TalkBack',
+        'desc': 'UI besar, kontras tinggi, dukungan TalkBack',
       },
     ];
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.95,
-        children: features.map((f) => _buildFeatureCard(f)).toList(),
-      ),
-    );
-  }
-
-  Widget _buildFeatureCard(Map<String, dynamic> feature) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF16162A),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: (feature['color'] as Color).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              feature['icon'] as IconData,
-              color: feature['color'] as Color,
-              size: 22,
-            ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+        ),
+        child: ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: features.length,
+          separatorBuilder: (context, index) => Divider(
+            color: Colors.white.withValues(alpha: 0.05),
+            height: 1,
+            indent: 56,
           ),
-          const SizedBox(height: 10),
-          Text(
-            feature['title'] as String,
-            style: GoogleFonts.inter(
-              color: Colors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            feature['desc'] as String,
-            style: GoogleFonts.inter(
-              color: Colors.white38,
-              fontSize: 11,
-              height: 1.4,
-            ),
-          ),
-        ],
+          itemBuilder: (context, index) {
+            final f = features[index];
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: (f['color'] as Color).withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      f['icon'] as IconData,
+                      color: f['color'] as Color,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          f['title'] as String,
+                          style: GoogleFonts.atkinsonHyperlegible(
+                            color: const Color(0xFFF3F4F6),
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          f['desc'] as String,
+                          style: GoogleFonts.atkinsonHyperlegible(
+                            color: const Color(0xFF9CA3AF),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -246,8 +241,8 @@ class HomeView extends GetView<HomeController> {
                   Get.toNamed(Routes.SOS);
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFF3B3B),
-                  foregroundColor: Colors.white,
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
                   ),
@@ -260,9 +255,9 @@ class HomeView extends GetView<HomeController> {
                     const SizedBox(width: 12),
                     Text(
                       'BUKA PANEL SOS',
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.atkinsonHyperlegible(
                         fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: 1,
                       ),
                     ),
@@ -274,8 +269,8 @@ class HomeView extends GetView<HomeController> {
           const SizedBox(height: 12),
           Text(
             'Untuk digunakan saat kondisi darurat bencana',
-            style: GoogleFonts.inter(
-              color: Colors.white24,
+            style: GoogleFonts.atkinsonHyperlegible(
+              color: const Color(0xFF9CA3AF),
               fontSize: 12,
             ),
           ),

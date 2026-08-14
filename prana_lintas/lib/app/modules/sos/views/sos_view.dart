@@ -18,7 +18,7 @@ class SosView extends GetView<SosController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F1A),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Column(
           children: [
@@ -29,25 +29,25 @@ class SosView extends GetView<SosController> {
                 child: Column(
                   children: [
                     const SizedBox(height: 16),
-                    _buildModeSelector(),
+                    _buildModeSelector(context),
                     const SizedBox(height: 24),
-                    _buildBleCard(),
+                    _buildBleCard(context),
                     const SizedBox(height: 24),
-                    _buildGpsCard(),
+                    _buildGpsCard(context),
                     const SizedBox(height: 24),
                     Obx(() {
                       if (controller.isVictimMode) {
                         return Column(
                           children: [
-                            _buildMessageTypeSelector(),
+                            _buildMessageTypeSelector(context),
                             const SizedBox(height: 32),
                             _buildSosButton(context),
                             const SizedBox(height: 20),
-                            _buildStatusCard(),
+                            _buildStatusCard(context),
                           ],
                         );
                       } else {
-                        return _buildRelayScanner();
+                        return _buildRelayScanner(context);
                       }
                     }),
                     const SizedBox(height: 32),
@@ -66,26 +66,22 @@ class SosView extends GetView<SosController> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: BoxDecoration(
-        color: const Color(0xFF16162A),
+        color: Theme.of(context).colorScheme.surface,
         border: Border(
           bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08), width: 1),
         ),
       ),
       child: Row(
         children: [
-          // Logo + Nama App
+          // Logo (Flat Red Circle)
           Container(
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFF3B3B), Color(0xFFFF6B35)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: Theme.of(context).colorScheme.primary,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.sos_rounded, color: Colors.white, size: 20),
+            child: const Icon(Icons.sos_rounded, color: Color(0xFFF3F4F6), size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -96,8 +92,8 @@ class SosView extends GetView<SosController> {
                   'Prana Lintas',
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
+                  style: GoogleFonts.atkinsonHyperlegible(
+                    color: const Color(0xFFF3F4F6),
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.3,
@@ -107,8 +103,8 @@ class SosView extends GetView<SosController> {
                   'Sistem Komunikasi Darurat',
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
-                  style: GoogleFonts.inter(
-                    color: Colors.white38,
+                  style: GoogleFonts.atkinsonHyperlegible(
+                    color: const Color(0xFF9CA3AF),
                     fontSize: 11,
                   ),
                 ),
@@ -130,7 +126,7 @@ class SosView extends GetView<SosController> {
                       ? '...'
                       : controller.deviceId.value,
                   style: GoogleFonts.jetBrainsMono(
-                    color: Colors.white54,
+                    color: const Color(0xFF9CA3AF),
                     fontSize: 10,
                   ),
                 ),
@@ -141,7 +137,7 @@ class SosView extends GetView<SosController> {
   }
 
   // ─── MODE SELECTOR ────────────────────────────────────────────────────────
-  Widget _buildModeSelector() {
+  Widget _buildModeSelector(BuildContext context) {
     return Semantics(
       label: 'Pilih mode perangkat',
       child: Obx(() {
@@ -149,20 +145,22 @@ class SosView extends GetView<SosController> {
         return Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: const Color(0xFF1A1A2E),
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
           ),
           child: Row(
             children: [
               _buildModeTab(
-                label: '🆘  Mode Korban',
+                context,
+                label: 'Mode Korban',
                 sublabel: 'Kirim SOS via BLE',
                 isActive: mode == DeviceMode.victim,
                 onTap: () => controller.toggleMode(DeviceMode.victim),
               ),
               _buildModeTab(
-                label: '📡  Mode Relay',
+                context,
+                label: 'Mode Relay',
                 sublabel: 'Terima & Teruskan',
                 isActive: mode == DeviceMode.relay,
                 onTap: () => controller.toggleMode(DeviceMode.relay),
@@ -174,7 +172,8 @@ class SosView extends GetView<SosController> {
     );
   }
 
-  Widget _buildModeTab({
+  Widget _buildModeTab(
+    BuildContext context, {
     required String label,
     required String sublabel,
     required bool isActive,
@@ -188,35 +187,31 @@ class SosView extends GetView<SosController> {
           curve: Curves.easeInOut,
           padding: const EdgeInsets.symmetric(vertical: 14),
           decoration: BoxDecoration(
-            gradient: isActive
-                ? const LinearGradient(
-                    colors: [Color(0xFF2D1F6E), Color(0xFF1E3A6E)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : null,
+            color: isActive
+                ? const Color(0xFF2C2C2C)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             border: isActive
-                ? Border.all(color: const Color(0xFF6C63FF).withValues(alpha: 0.5))
-                : null,
+                ? Border.all(color: Theme.of(context).colorScheme.primary)
+                : Border.all(color: Colors.transparent),
           ),
           child: Column(
             children: [
               Text(
                 label,
-                style: GoogleFonts.inter(
-                  color: isActive ? Colors.white : Colors.white38,
+                style: GoogleFonts.atkinsonHyperlegible(
+                  color: isActive ? const Color(0xFFF3F4F6) : const Color(0xFF9CA3AF),
                   fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 sublabel,
-                style: GoogleFonts.inter(
+                style: GoogleFonts.atkinsonHyperlegible(
                   color: isActive
-                      ? Colors.white60
-                      : Colors.white.withValues(alpha: 0.2),
+                      ? const Color(0xFF9CA3AF)
+                      : const Color(0xFF9CA3AF).withValues(alpha: 0.4),
                   fontSize: 11,
                 ),
               ),
@@ -228,21 +223,23 @@ class SosView extends GetView<SosController> {
   }
 
   // ─── BLE CARD ─────────────────────────────────────────────────────────────
-  Widget _buildBleCard() {
+  Widget _buildBleCard(BuildContext context) {
     return Obx(() {
       final ble = Get.find<BleController>();
       final isGranted = ble.hasBlePermission.value;
+      const successColor = Color(0xFF2E7D32);
+      const warningColor = Color(0xFFFBC02D);
 
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: const Color(0xFF16162A),
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isGranted
-                ? const Color(0xFF00E676).withValues(alpha: 0.4)
-                : Colors.orange.withValues(alpha: 0.4),
+                ? successColor.withValues(alpha: 0.4)
+                : warningColor.withValues(alpha: 0.4),
           ),
         ),
         child: Column(
@@ -254,13 +251,13 @@ class SosView extends GetView<SosController> {
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: isGranted
-                        ? const Color(0xFF00E676).withValues(alpha: 0.15)
-                        : Colors.orange.withValues(alpha: 0.15),
+                        ? successColor.withValues(alpha: 0.15)
+                        : warningColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
                     isGranted ? Icons.bluetooth_connected : Icons.bluetooth_disabled,
-                    color: isGranted ? const Color(0xFF00E676) : Colors.orange,
+                    color: isGranted ? successColor : warningColor,
                     size: 20,
                   ),
                 ),
@@ -270,10 +267,10 @@ class SosView extends GetView<SosController> {
                     'Perizinan Bluetooth',
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
-                    style: GoogleFonts.inter(
-                      color: Colors.white,
+                    style: GoogleFonts.atkinsonHyperlegible(
+                      color: const Color(0xFFF3F4F6),
                       fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -282,21 +279,21 @@ class SosView extends GetView<SosController> {
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
                     color: isGranted
-                        ? const Color(0xFF00E676).withValues(alpha: 0.1)
-                        : Colors.orange.withValues(alpha: 0.1),
+                        ? successColor.withValues(alpha: 0.1)
+                        : warningColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: isGranted
-                          ? const Color(0xFF00E676).withValues(alpha: 0.4)
-                          : Colors.orange.withValues(alpha: 0.4),
+                          ? successColor.withValues(alpha: 0.4)
+                          : warningColor.withValues(alpha: 0.4),
                     ),
                   ),
                   child: Text(
                     isGranted ? 'Akses Diizinkan' : 'Belum Diizinkan',
-                    style: GoogleFonts.inter(
-                      color: isGranted ? const Color(0xFF00E676) : Colors.orange,
+                    style: GoogleFonts.atkinsonHyperlegible(
+                      color: isGranted ? successColor : warningColor,
                       fontSize: 11,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -306,8 +303,8 @@ class SosView extends GetView<SosController> {
               const SizedBox(height: 16),
               Text(
                 'Aplikasi butuh izin Bluetooth dan Lokasi agar dapat mencari dan memancarkan sinyal darurat tanpa internet.',
-                style: GoogleFonts.inter(
-                  color: Colors.white54,
+                style: GoogleFonts.atkinsonHyperlegible(
+                  color: const Color(0xFF9CA3AF),
                   fontSize: 13,
                 ),
               ),
@@ -316,12 +313,13 @@ class SosView extends GetView<SosController> {
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
                   onPressed: () => ble.requestBlePermissions(),
-                  icon: const Icon(Icons.security, color: Color(0xFF6C63FF), size: 16),
+                  icon: Icon(Icons.security, color: Theme.of(context).colorScheme.primary, size: 16),
                   label: Text(
                     'Minta Izin',
-                    style: GoogleFonts.inter(
-                      color: const Color(0xFF6C63FF),
+                    style: GoogleFonts.atkinsonHyperlegible(
+                      color: Theme.of(context).colorScheme.primary,
                       fontSize: 13,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -334,11 +332,13 @@ class SosView extends GetView<SosController> {
   }
 
   // ─── GPS CARD ─────────────────────────────────────────────────────────────
-  Widget _buildGpsCard() {
+  Widget _buildGpsCard(BuildContext context) {
     return Obx(() {
       final gps = Get.find<GpsController>();
       final status = gps.gpsStatus.value;
       final position = gps.currentPosition.value;
+      const successColor = Color(0xFF2E7D32);
+      const warningColor = Color(0xFFFBC02D);
 
       return Semantics(
         label: 'Status GPS: ${status.label}',
@@ -346,11 +346,11 @@ class SosView extends GetView<SosController> {
           width: double.infinity,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: const Color(0xFF16162A),
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: status.isOk
-                  ? const Color(0xFF00E676).withValues(alpha: 0.4)
+                  ? successColor.withValues(alpha: 0.4)
                   : Colors.white.withValues(alpha: 0.08),
             ),
           ),
@@ -363,15 +363,13 @@ class SosView extends GetView<SosController> {
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       color: status.isOk
-                          ? const Color(0xFF00E676).withValues(alpha: 0.15)
-                          : Colors.orange.withValues(alpha: 0.15),
+                          ? successColor.withValues(alpha: 0.15)
+                          : warningColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
                       status.isOk ? Icons.gps_fixed : Icons.gps_not_fixed,
-                      color: status.isOk
-                          ? const Color(0xFF00E676)
-                          : Colors.orange,
+                      color: status.isOk ? successColor : warningColor,
                       size: 20,
                     ),
                   ),
@@ -380,10 +378,10 @@ class SosView extends GetView<SosController> {
                     child: Text(
                       'Lokasi GPS',
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        color: Colors.white,
+                      style: GoogleFonts.atkinsonHyperlegible(
+                        color: const Color(0xFFF3F4F6),
                         fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -394,22 +392,21 @@ class SosView extends GetView<SosController> {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: status.isOk
-                          ? const Color(0xFF00E676).withValues(alpha: 0.1)
-                          : Colors.orange.withValues(alpha: 0.1),
+                          ? successColor.withValues(alpha: 0.1)
+                          : warningColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: status.isOk
-                            ? const Color(0xFF00E676).withValues(alpha: 0.4)
-                            : Colors.orange.withValues(alpha: 0.4),
+                            ? successColor.withValues(alpha: 0.4)
+                            : warningColor.withValues(alpha: 0.4),
                       ),
                     ),
                     child: Text(
                       status.label,
-                      style: GoogleFonts.inter(
-                        color:
-                            status.isOk ? const Color(0xFF00E676) : Colors.orange,
+                      style: GoogleFonts.atkinsonHyperlegible(
+                        color: status.isOk ? successColor : warningColor,
                         fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -423,6 +420,7 @@ class SosView extends GetView<SosController> {
                   value:
                       '${position.latitude.toStringAsFixed(6)}, ${position.longitude.toStringAsFixed(6)}',
                   highlight: true,
+                  highlightColor: successColor,
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -457,13 +455,13 @@ class SosView extends GetView<SosController> {
                       const SizedBox(height: 8),
                       if (status == GpsStatus.initializing ||
                           status == GpsStatus.acquiring)
-                        const SizedBox(
+                        SizedBox(
                           width: 24,
                           height: 24,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
                             valueColor:
-                                AlwaysStoppedAnimation<Color>(Colors.orange),
+                                AlwaysStoppedAnimation<Color>(warningColor),
                           ),
                         ),
                       const SizedBox(height: 12),
@@ -471,8 +469,8 @@ class SosView extends GetView<SosController> {
                         gps.errorMessage.value.isNotEmpty
                             ? gps.errorMessage.value
                             : 'Mencari sinyal GPS...',
-                        style: GoogleFonts.inter(
-                          color: Colors.white54,
+                        style: GoogleFonts.atkinsonHyperlegible(
+                          color: const Color(0xFF9CA3AF),
                           fontSize: 13,
                         ),
                         textAlign: TextAlign.center,
@@ -481,13 +479,14 @@ class SosView extends GetView<SosController> {
                         const SizedBox(height: 12),
                         TextButton.icon(
                           onPressed: gps.openAppSettings,
-                          icon: const Icon(Icons.settings,
-                              color: Color(0xFF6C63FF), size: 16),
+                          icon: Icon(Icons.settings,
+                              color: Theme.of(context).colorScheme.primary, size: 16),
                           label: Text(
                             'Buka Pengaturan',
-                            style: GoogleFonts.inter(
-                              color: const Color(0xFF6C63FF),
+                            style: GoogleFonts.atkinsonHyperlegible(
+                              color: Theme.of(context).colorScheme.primary,
                               fontSize: 13,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -502,13 +501,14 @@ class SosView extends GetView<SosController> {
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
                     onPressed: gps.refreshPosition,
-                    icon: const Icon(Icons.refresh,
-                        color: Color(0xFF6C63FF), size: 16),
+                    icon: Icon(Icons.refresh,
+                        color: Theme.of(context).colorScheme.primary, size: 16),
                     label: Text(
                       'Perbarui',
-                      style: GoogleFonts.inter(
-                        color: const Color(0xFF6C63FF),
+                      style: GoogleFonts.atkinsonHyperlegible(
+                        color: Theme.of(context).colorScheme.primary,
                         fontSize: 13,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -526,6 +526,7 @@ class SosView extends GetView<SosController> {
     required String label,
     required String value,
     bool highlight = false,
+    Color highlightColor = const Color(0xFF2E7D32),
   }) {
     return Row(
       children: [
@@ -533,15 +534,15 @@ class SosView extends GetView<SosController> {
         const SizedBox(width: 6),
         Text(
           '$label: ',
-          style: GoogleFonts.inter(color: Colors.white38, fontSize: 12),
+          style: GoogleFonts.atkinsonHyperlegible(color: const Color(0xFF9CA3AF), fontSize: 12),
         ),
         Flexible(
           child: Text(
             value,
             style: GoogleFonts.jetBrainsMono(
-              color: highlight ? const Color(0xFF00E676) : Colors.white70,
+              color: highlight ? highlightColor : Colors.white70,
               fontSize: highlight ? 13 : 12,
-              fontWeight: highlight ? FontWeight.w600 : FontWeight.normal,
+              fontWeight: highlight ? FontWeight.w700 : FontWeight.normal,
             ),
             overflow: TextOverflow.ellipsis,
           ),
@@ -551,16 +552,16 @@ class SosView extends GetView<SosController> {
   }
 
   // ─── MESSAGE TYPE SELECTOR ────────────────────────────────────────────────
-  Widget _buildMessageTypeSelector() {
+  Widget _buildMessageTypeSelector(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Jenis Bantuan yang Dibutuhkan',
-          style: GoogleFonts.inter(
-            color: Colors.white70,
+          style: GoogleFonts.atkinsonHyperlegible(
+            color: const Color(0xFFF3F4F6),
             fontSize: 14,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 12),
@@ -590,23 +591,23 @@ class SosView extends GetView<SosController> {
                         horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? const Color(0xFFFF3B3B).withValues(alpha: 0.15)
-                          : const Color(0xFF1A1A2E),
+                          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
+                          : Theme.of(context).colorScheme.surface,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: isSelected
-                            ? const Color(0xFFFF3B3B).withValues(alpha: 0.6)
+                            ? Theme.of(context).colorScheme.primary
                             : Colors.white.withValues(alpha: 0.08),
                         width: isSelected ? 1.5 : 1,
                       ),
                     ),
                     child: Text(
                       code.label,
-                      style: GoogleFonts.inter(
-                        color: isSelected ? Colors.white : Colors.white54,
+                      style: GoogleFonts.atkinsonHyperlegible(
+                        color: isSelected ? const Color(0xFFF3F4F6) : const Color(0xFF9CA3AF),
                         fontSize: 13,
                         fontWeight: isSelected
-                            ? FontWeight.w600
+                            ? FontWeight.w700
                             : FontWeight.normal,
                       ),
                       textAlign: TextAlign.center,
@@ -626,10 +627,19 @@ class SosView extends GetView<SosController> {
     return Obx(() {
       final isActive = controller.isSosActive;
       final gpsReady = Get.find<GpsController>().hasPosition;
+      
+      Color buttonColor;
+      if (isActive) {
+        buttonColor = Theme.of(context).colorScheme.primary;
+      } else if (gpsReady) {
+        buttonColor = Theme.of(context).colorScheme.secondary;
+      } else {
+        buttonColor = const Color(0xFF374151);
+      }
 
       return Column(
         children: [
-          // Tombol SOS Utama
+          // Tombol SOS Utama (Flat Solid Color, No Gradients/Shadows)
           Semantics(
             button: true,
             label: isActive ? 'Hentikan SOS' : 'Kirim Sinyal SOS',
@@ -652,31 +662,8 @@ class SosView extends GetView<SosController> {
                 height: 200,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: isActive
-                        ? [
-                            const Color(0xFFFF3B3B),
-                            const Color(0xFFAA0000),
-                          ]
-                        : gpsReady
-                            ? [
-                                const Color(0xFFFF5555),
-                                const Color(0xFFCC2200),
-                              ]
-                            : [
-                                const Color(0xFF555555),
-                                const Color(0xFF333333),
-                              ],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: isActive
-                          ? const Color(0xFFFF3B3B).withValues(alpha: 0.6)
-                          : const Color(0xFFFF3B3B).withValues(alpha: 0.3),
-                      blurRadius: isActive ? 50 : 30,
-                      spreadRadius: isActive ? 10 : 0,
-                    ),
-                  ],
+                  color: buttonColor,
+                  border: Border.all(color: Colors.white24, width: 4),
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -686,23 +673,23 @@ class SosView extends GetView<SosController> {
                     else
                       const Icon(
                         Icons.sos_rounded,
-                        color: Colors.white,
+                        color: Color(0xFFF3F4F6),
                         size: 64,
                       ),
                     const SizedBox(height: 8),
                     Text(
                       isActive ? 'STOP' : 'SOS',
-                      style: GoogleFonts.inter(
-                        color: Colors.white,
+                      style: GoogleFonts.atkinsonHyperlegible(
+                        color: const Color(0xFFF3F4F6),
                         fontSize: 28,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: 4,
                       ),
                     ),
                     Text(
                       isActive ? 'Memancarkan...' : 'Tekan untuk Darurat',
-                      style: GoogleFonts.inter(
-                        color: Colors.white70,
+                      style: GoogleFonts.atkinsonHyperlegible(
+                        color: const Color(0xFF9CA3AF),
                         fontSize: 11,
                       ),
                       textAlign: TextAlign.center,
@@ -719,19 +706,19 @@ class SosView extends GetView<SosController> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.1),
+                color: const Color(0xFFFBC02D).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+                border: Border.all(color: const Color(0xFFFBC02D).withValues(alpha: 0.3)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.warning_amber, color: Colors.orange, size: 16),
+                  const Icon(Icons.warning_amber, color: Color(0xFFFBC02D), size: 16),
                   const SizedBox(width: 8),
                   Text(
                     'GPS belum aktif. SOS akan menyertakan\nlokasi terakhir yang diketahui.',
-                    style: GoogleFonts.inter(
-                      color: Colors.orange,
+                    style: GoogleFonts.atkinsonHyperlegible(
+                      color: const Color(0xFFFBC02D),
                       fontSize: 12,
                     ),
                     textAlign: TextAlign.center,
@@ -760,7 +747,7 @@ class SosView extends GetView<SosController> {
   }
 
   // ─── STATUS CARD ──────────────────────────────────────────────────────────
-  Widget _buildStatusCard() {
+  Widget _buildStatusCard(BuildContext context) {
     return Obx(() {
       final state = controller.sosState.value;
       final payload = controller.activeSosPayload.value;
@@ -771,12 +758,12 @@ class SosView extends GetView<SosController> {
         width: double.infinity,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: const Color(0xFF16162A),
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: state == SosState.broadcasting
-                ? const Color(0xFFFF3B3B).withValues(alpha: 0.4)
-                : Colors.orange.withValues(alpha: 0.4),
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)
+                : const Color(0xFFFBC02D).withValues(alpha: 0.4),
           ),
         ),
         child: Column(
@@ -789,17 +776,17 @@ class SosView extends GetView<SosController> {
                       ? Icons.cell_tower
                       : Icons.warning,
                   color: state == SosState.broadcasting
-                      ? const Color(0xFFFF3B3B)
-                      : Colors.orange,
+                      ? Theme.of(context).colorScheme.primary
+                      : const Color(0xFFFBC02D),
                   size: 18,
                 ),
                 const SizedBox(width: 8),
                 Text(
                   'Status Sinyal',
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
+                  style: GoogleFonts.atkinsonHyperlegible(
+                    color: const Color(0xFFF3F4F6),
                     fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -831,15 +818,15 @@ class SosView extends GetView<SosController> {
           width: 80,
           child: Text(
             label,
-            style: GoogleFonts.inter(color: Colors.white38, fontSize: 12),
+            style: GoogleFonts.atkinsonHyperlegible(color: const Color(0xFF9CA3AF), fontSize: 12),
           ),
         ),
         const Text(' : ', style: TextStyle(color: Colors.white24)),
         Expanded(
           child: Text(
             value,
-            style: GoogleFonts.inter(
-              color: Colors.white70,
+            style: GoogleFonts.atkinsonHyperlegible(
+              color: const Color(0xFFF3F4F6),
               fontSize: 12,
             ),
           ),
@@ -849,13 +836,15 @@ class SosView extends GetView<SosController> {
   }
 
   // ─── RELAY SCANNER UI ─────────────────────────────────────────────────────
-  Widget _buildRelayScanner() {
+  Widget _buildRelayScanner(BuildContext context) {
     return Obx(() {
       final ble = Get.find<BleController>();
       final connectivity = Get.isRegistered<ConnectivityService>()
           ? Get.find<ConnectivityService>()
           : null;
       final isOnline = connectivity?.isOnline.value ?? false;
+      const successColor = Color(0xFF2E7D32);
+      const warningColor = Color(0xFFFBC02D);
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -865,20 +854,20 @@ class SosView extends GetView<SosController> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: isOnline
-                  ? const Color(0xFF00E676).withValues(alpha: 0.1)
-                  : Colors.amber.withValues(alpha: 0.1),
+                  ? successColor.withValues(alpha: 0.1)
+                  : warningColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: isOnline
-                    ? const Color(0xFF00E676).withValues(alpha: 0.3)
-                    : Colors.amber.withValues(alpha: 0.3),
+                    ? successColor.withValues(alpha: 0.3)
+                    : warningColor.withValues(alpha: 0.3),
               ),
             ),
             child: Row(
               children: [
                 Icon(
                   isOnline ? Icons.wifi : Icons.wifi_off,
-                  color: isOnline ? const Color(0xFF00E676) : Colors.amber,
+                  color: isOnline ? successColor : warningColor,
                   size: 20,
                 ),
                 const SizedBox(width: 10),
@@ -887,15 +876,15 @@ class SosView extends GetView<SosController> {
                     isOnline
                         ? 'Internet Aktif (Auto-POST Server)'
                         : 'Offline: Sinyal akan di-queue & dikirim saat terhubung',
-                    style: GoogleFonts.inter(
-                      color: isOnline ? const Color(0xFF00E676) : Colors.amber,
+                    style: GoogleFonts.atkinsonHyperlegible(
+                      color: isOnline ? successColor : warningColor,
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.settings, color: Colors.white70, size: 20),
+                  icon: const Icon(Icons.settings, color: Color(0xFF9CA3AF), size: 20),
                   onPressed: () => _showBackendConfigDialog(Get.context!),
                   tooltip: 'Atur IP Backend Server',
                 ),
@@ -909,20 +898,20 @@ class SosView extends GetView<SosController> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: ble.isScanning.value
-                  ? const Color(0xFF00E676).withValues(alpha: 0.1)
-                  : Colors.orange.withValues(alpha: 0.1),
+                  ? successColor.withValues(alpha: 0.1)
+                  : warningColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: ble.isScanning.value
-                    ? const Color(0xFF00E676).withValues(alpha: 0.3)
-                    : Colors.orange.withValues(alpha: 0.3),
+                    ? successColor.withValues(alpha: 0.3)
+                    : warningColor.withValues(alpha: 0.3),
               ),
             ),
             child: Row(
               children: [
                 Icon(
                   ble.isScanning.value ? Icons.bluetooth_searching : Icons.bluetooth_disabled,
-                  color: ble.isScanning.value ? const Color(0xFF00E676) : Colors.orange,
+                  color: ble.isScanning.value ? successColor : warningColor,
                   size: 24,
                 ),
                 const SizedBox(width: 12),
@@ -932,16 +921,16 @@ class SosView extends GetView<SosController> {
                     children: [
                       Text(
                         'Scanner BLE Aktif',
-                        style: GoogleFonts.inter(
-                          color: ble.isScanning.value ? const Color(0xFF00E676) : Colors.orange,
+                        style: GoogleFonts.atkinsonHyperlegible(
+                          color: ble.isScanning.value ? successColor : warningColor,
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
                         ),
                       ),
                       Text(
                         'ID Relay: ${ble.relayDeviceId.value.isNotEmpty ? ble.relayDeviceId.value : 'Generating...'}',
-                        style: GoogleFonts.inter(
-                          color: Colors.white60,
+                        style: GoogleFonts.atkinsonHyperlegible(
+                          color: const Color(0xFF9CA3AF),
                           fontSize: 12,
                         ),
                       ),
@@ -954,7 +943,7 @@ class SosView extends GetView<SosController> {
                     height: 16,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF00E676)),
+                      valueColor: AlwaysStoppedAnimation<Color>(successColor),
                     ),
                   )
               ],
@@ -973,8 +962,8 @@ class SosView extends GetView<SosController> {
             children: [
               Text(
                 'Sinyal Tertangkap (${ble.detectedRelayItems.length})',
-                style: GoogleFonts.inter(
-                  color: Colors.white,
+                style: GoogleFonts.atkinsonHyperlegible(
+                  color: const Color(0xFFF3F4F6),
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
                 ),
@@ -984,10 +973,10 @@ class SosView extends GetView<SosController> {
                   item.status == RelaySendStatus.failed))
                 TextButton.icon(
                   onPressed: () => ble.flushQueuedPayloads(),
-                  icon: const Icon(Icons.refresh, size: 16, color: Color(0xFF00E676)),
+                  icon: const Icon(Icons.refresh, size: 16, color: successColor),
                   label: Text(
                     'Kirim Antrean',
-                    style: GoogleFonts.inter(color: const Color(0xFF00E676), fontSize: 12),
+                    style: GoogleFonts.atkinsonHyperlegible(color: successColor, fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                 )
             ],
@@ -999,7 +988,7 @@ class SosView extends GetView<SosController> {
                 padding: const EdgeInsets.symmetric(vertical: 40),
                 child: Text(
                   'Belum ada sinyal terdeteksi.',
-                  style: GoogleFonts.inter(color: Colors.white38),
+                  style: GoogleFonts.atkinsonHyperlegible(color: const Color(0xFF9CA3AF)),
                 ),
               ),
             )
@@ -1017,7 +1006,7 @@ class SosView extends GetView<SosController> {
                 IconData statusIcon;
                 switch (item.status) {
                   case RelaySendStatus.sent:
-                    statusColor = const Color(0xFF00E676);
+                    statusColor = successColor;
                     statusIcon = Icons.check_circle_outline;
                     break;
                   case RelaySendStatus.sending:
@@ -1025,15 +1014,15 @@ class SosView extends GetView<SosController> {
                     statusIcon = Icons.sync;
                     break;
                   case RelaySendStatus.queued:
-                    statusColor = Colors.amber;
+                    statusColor = warningColor;
                     statusIcon = Icons.hourglass_top;
                     break;
                   case RelaySendStatus.failed:
-                    statusColor = Colors.redAccent;
+                    statusColor = Theme.of(context).colorScheme.primary;
                     statusIcon = Icons.error_outline;
                     break;
                   case RelaySendStatus.detected:
-                    statusColor = Colors.white54;
+                    statusColor = const Color(0xFF9CA3AF);
                     statusIcon = Icons.sensors;
                     break;
                 }
@@ -1041,7 +1030,7 @@ class SosView extends GetView<SosController> {
                 return Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF16162A),
+                    color: Theme.of(context).colorScheme.surface,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: statusColor.withValues(alpha: 0.3)),
                   ),
@@ -1054,13 +1043,13 @@ class SosView extends GetView<SosController> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFF3B3B).withValues(alpha: 0.15),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
                               payload.sos.messageCode.label,
-                              style: GoogleFonts.inter(
-                                color: const Color(0xFFFF3B3B),
+                              style: GoogleFonts.atkinsonHyperlegible(
+                                color: Theme.of(context).colorScheme.primary,
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -1069,10 +1058,16 @@ class SosView extends GetView<SosController> {
                           Row(
                             children: [
                               if (item.rssi != null) ...[
+                                const Icon(
+                                  Icons.signal_cellular_alt_rounded,
+                                  color: Color(0xFF9CA3AF),
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 4),
                                 Text(
-                                  '📶 ${item.rssi} dBm',
+                                  '${item.rssi} dBm',
                                   style: GoogleFonts.jetBrainsMono(
-                                    color: Colors.white54,
+                                    color: const Color(0xFF9CA3AF),
                                     fontSize: 11,
                                   ),
                                 ),
@@ -1081,7 +1076,7 @@ class SosView extends GetView<SosController> {
                               Text(
                                 DateFormat('HH:mm:ss').format(item.receivedAt),
                                 style: GoogleFonts.jetBrainsMono(
-                                  color: Colors.white38,
+                                  color: const Color(0xFF9CA3AF).withValues(alpha: 0.5),
                                   fontSize: 12,
                                 ),
                               ),
@@ -1105,7 +1100,7 @@ class SosView extends GetView<SosController> {
                           Expanded(
                             child: Text(
                               item.status.label,
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.atkinsonHyperlegible(
                                 color: statusColor,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -1125,7 +1120,7 @@ class SosView extends GetView<SosController> {
                                 ),
                                 child: Text(
                                   'Coba lagi',
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.atkinsonHyperlegible(
                                     color: statusColor,
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
@@ -1139,7 +1134,7 @@ class SosView extends GetView<SosController> {
                         const SizedBox(height: 4),
                         Text(
                           item.errorMessage!,
-                          style: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
+                          style: GoogleFonts.atkinsonHyperlegible(color: const Color(0xFF9CA3AF), fontSize: 11),
                         ),
                       ],
                     ],
@@ -1161,10 +1156,10 @@ class SosView extends GetView<SosController> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF16162A),
+        backgroundColor: Theme.of(context).colorScheme.surface,
         title: Text(
           'Konfigurasi Backend API',
-          style: GoogleFonts.inter(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+          style: GoogleFonts.atkinsonHyperlegible(color: const Color(0xFFF3F4F6), fontSize: 16, fontWeight: FontWeight.bold),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1172,12 +1167,12 @@ class SosView extends GetView<SosController> {
           children: [
             Text(
               'Masukkan IP laptop/server tempat Express.js berjalan:',
-              style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
+              style: GoogleFonts.atkinsonHyperlegible(color: const Color(0xFF9CA3AF), fontSize: 12),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: textController,
-              style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 13),
+              style: GoogleFonts.jetBrainsMono(color: const Color(0xFFF3F4F6), fontSize: 13),
               decoration: InputDecoration(
                 hintText: 'http://192.168.1.X:3000/api/v1',
                 hintStyle: const TextStyle(color: Colors.white24),
@@ -1191,7 +1186,7 @@ class SosView extends GetView<SosController> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal', style: TextStyle(color: Colors.white38)),
+            child: const Text('Batal', style: TextStyle(color: Color(0xFF9CA3AF))),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -1201,12 +1196,12 @@ class SosView extends GetView<SosController> {
                 'Sukses',
                 'URL Backend diperbarui ke ${textController.text}',
                 snackPosition: SnackPosition.BOTTOM,
-                backgroundColor: const Color(0xFF00E676),
-                colorText: Colors.black,
+                backgroundColor: const Color(0xFF2E7D32),
+                colorText: const Color(0xFFF3F4F6),
               );
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00E676)),
-            child: const Text('Simpan', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2E7D32)),
+            child: const Text('Simpan', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),

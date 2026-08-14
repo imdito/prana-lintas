@@ -176,7 +176,7 @@ extension GpsStatusExtension on GpsStatus {
       case GpsStatus.acquiring:
         return 'Mencari sinyal GPS...';
       case GpsStatus.streaming:
-        return 'GPS Aktif ✓';
+        return 'GPS Aktif';
       case GpsStatus.serviceDisabled:
         return 'GPS Mati';
       case GpsStatus.permissionDenied:
